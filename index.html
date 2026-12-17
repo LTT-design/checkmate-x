@@ -1,9 +1,12 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CHECKMATE X</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 
 <style>
 * {
@@ -19,27 +22,26 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 24px 12px;
+  padding: 22px 10px;
 }
 
 header {
   text-align: center;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 header h1 {
-  font-size: 2.2rem;
-  margin: 0;
   letter-spacing: 3px;
+  margin: 0;
+  font-size: 2rem;
 }
 
-header h1 span {
+header span {
   color: #45d6c5;
 }
 
 header p {
   color: #aab4c5;
-  margin-top: 8px;
 }
 
 .game {
@@ -49,17 +51,17 @@ header p {
 .controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
   justify-content: center;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 button, select {
+  padding: 10px 13px;
   border: 0;
   border-radius: 8px;
-  padding: 10px 14px;
-  font-size: 14px;
   cursor: pointer;
+  font-size: 14px;
 }
 
 button {
@@ -80,74 +82,101 @@ select {
 #status {
   text-align: center;
   padding: 12px;
-  margin-bottom: 12px;
   background: #1c2330;
-  border-radius: 8px;
   color: #45d6c5;
+  border-radius: 8px;
+  margin-bottom: 12px;
   font-weight: bold;
 }
 
 #board {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  grid-template-rows: repeat(8, minmax(0, 1fr));
-  aspect-ratio: 1 / 1;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
   width: 100%;
-  border: 5px solid #252c3b;
+  aspect-ratio: 1;
+  border: 5px solid #ffffff;
   border-radius: 5px;
   overflow: hidden;
 }
 
 .square {
+  position: relative;
   display: flex;
-  justify-content: center;
   align-items: center;
-  aspect-ratio: 1 / 1;
+  justify-content: center;
+  aspect-ratio: 1;
   font-size: clamp(25px, 7vw, 52px);
   cursor: pointer;
   user-select: none;
 }
 
 .light {
-  background: #e5d9c5;
+  background: #ffffff;
 }
 
 .dark {
-  background: #668b79;
+  background: #000000;
+}
+
+.white-piece {
+  color: #ffffff;
+  text-shadow:
+    -1px -1px 0 #222,
+     1px -1px 0 #222,
+    -1px  1px 0 #222,
+     1px  1px 0 #222;
+}
+
+.black-piece {
+  color: #171717;
+  text-shadow:
+    -1px -1px 0 white,
+     1px -1px 0 white,
+    -1px  1px 0 white,
+     1px  1px 0 white;
 }
 
 .selected {
   background: #e7d34b !important;
 }
 
-.white-piece {
-  color: #ffffff;
-  text-shadow:
-    -1.5px -1.5px 0 #222,
-     1.5px -1.5px 0 #222,
-    -1.5px  1.5px 0 #222,
-     1.5px  1.5px 0 #222,
-     0 2px 3px #222;
+.possible::after {
+  content: "";
+  position: absolute;
+  width: 25%;
+  height: 25%;
+  border-radius: 50%;
+  background: rgba(30, 180, 120, 0.85);
 }
 
-.black-piece {
-  color: #171717;
-  text-shadow:
-    -1px -1px 0 #ffffff,
-     1px -1px 0 #ffffff,
-    -1px  1px 0 #ffffff,
-     1px  1px 0 #ffffff;
+.possible.capture::after {
+  width: 85%;
+  height: 85%;
+  background: transparent;
+  border: 5px solid rgba(30, 180, 120, 0.85);
 }
 
 #message {
   text-align: center;
-  margin-top: 14px;
   color: #c4ccda;
-  min-height: 24px;
+  margin: 14px 0;
+  min-height: 22px;
+}
+
+#history {
+  background: #1c2330;
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 12px;
+  color: #c4ccda;
+  font-size: 13px;
+  max-height: 120px;
+  overflow-y: auto;
 }
 
 footer {
-  margin-top: 24px;
+  margin-top: 22px;
   color: #758094;
   font-size: 12px;
   letter-spacing: 2px;
@@ -166,7 +195,7 @@ footer {
 
   <div class="controls">
     <select id="mode">
-      <option value="local">Two Players (Local)</option>
+      <option value="local">Two Players</option>
       <option value="bot">Play Against Bot</option>
     </select>
 
@@ -182,269 +211,299 @@ footer {
 
   <div id="status">White's turn</div>
   <div id="board"></div>
-  <div id="message">Select a piece, then select its destination.</div>
+  <div id="message">Select a piece to see its legal moves.</div>
+  <div id="history">
+    <b>Move history:</b><br>No moves yet.
+  </div>
 
 </main>
 
 <footer>CHECKMATE X · MADE BY LTT</footer>
 
 <script>
-const initialBoard = [
-  ["r","n","b","q","k","b","n","r"],
-  ["p","p","p","p","p","p","p","p"],
-  ["","","","","","","",""],
-  ["","","","","","","",""],
-  ["","","","","","","",""],
-  ["","","","","","","",""],
-  ["P","P","P","P","P","P","P","P"],
-  ["R","N","B","Q","K","B","N","R"]
-];
+const game = new Chess();
 
 const symbols = {
   K:"♔", Q:"♕", R:"♖", B:"♗", N:"♘", P:"♙",
   k:"♚", q:"♛", r:"♜", b:"♝", n:"♞", p:"♟"
 };
 
-let board = [];
 let selected = null;
-let turn = "white";
-let history = [];
-let gameOver = false;
-
-function cloneBoard(b) {
-  return b.map(row => [...row]);
-}
+let possibleMoves = [];
 
 function newGame() {
-  board = cloneBoard(initialBoard);
+  game.reset();
   selected = null;
-  turn = "white";
-  history = [];
-  gameOver = false;
+  possibleMoves = [];
+
   document.getElementById("message").textContent =
-    "Select a piece, then select its destination.";
+    "Select a piece to see its legal moves.";
+
   render();
 }
 
 function render() {
-  const element = document.getElementById("board");
-  element.innerHTML = "";
+  const boardElement = document.getElementById("board");
+  boardElement.innerHTML = "";
+
+  const position = game.board();
 
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       const square = document.createElement("div");
-      square.className = "square " + ((r+c)%2===0 ? "light" : "dark");
+      const file = "abcdefgh"[c];
+      const rank = 8 - r;
+      const squareName = file + rank;
 
-      if (selected && selected.r===r && selected.c===c) {
+      square.className =
+        "square " + ((r + c) % 2 === 0 ? "light" : "dark");
+
+      if (selected === squareName) {
         square.classList.add("selected");
       }
 
-      const piece = board[r][c];
+      const move = possibleMoves.find(m => m.to === squareName);
+
+      if (move) {
+        square.classList.add("possible");
+
+        if (move.flags.includes("c") ||
+            move.flags.includes("e")) {
+          square.classList.add("capture");
+        }
+      }
+
+      const piece = position[r][c];
 
       if (piece) {
         const span = document.createElement("span");
-        span.textContent = symbols[piece];
+
+        span.textContent = symbols[
+          piece.color === "w"
+            ? piece.type.toUpperCase()
+            : piece.type
+        ];
+
         span.className =
-          piece === piece.toUpperCase()
+          piece.color === "w"
             ? "white-piece"
             : "black-piece";
+
         square.appendChild(span);
       }
 
-      square.onclick = () => clickSquare(r,c);
-      element.appendChild(square);
+      square.onclick = () => clickSquare(squareName);
+      boardElement.appendChild(square);
     }
   }
 
-  document.getElementById("status").textContent =
-    gameOver ? "Game over" :
-    (turn === "white" ? "White's turn" : "Black's turn");
+  updateStatus();
+  updateHistory();
 }
 
-function isWhite(piece) {
-  return piece && piece === piece.toUpperCase();
-}
+function updateStatus() {
+  const status = document.getElementById("status");
 
-function sameSide(a,b) {
-  return a && b && isWhite(a) === isWhite(b);
-}
-
-function inside(r,c) {
-  return r>=0 && r<8 && c>=0 && c<8;
-}
-
-function legalMove(r1,c1,r2,c2) {
-  const piece = board[r1][c1];
-  const target = board[r2][c2];
-
-  if (!piece || sameSide(piece,target)) return false;
-
-  const white = isWhite(piece);
-  const dr = r2-r1;
-  const dc = c2-c1;
-  const type = piece.toLowerCase();
-
-  if (type === "p") {
-    const direction = white ? -1 : 1;
-    const start = white ? 6 : 1;
-
-    if (dc===0 && dr===direction && !target) return true;
-
-    if (dc===0 && dr===2*direction && r1===start &&
-        !target && !board[r1+direction][c1]) return true;
-
-    if (Math.abs(dc)===1 && dr===direction && target) return true;
-
-    return false;
+  if (game.in_checkmate()) {
+    status.textContent =
+      "CHECKMATE! " +
+      (game.turn() === "w" ? "Black" : "White") +
+      " wins!";
+  } else if (game.in_draw()) {
+    status.textContent = "Draw!";
+  } else {
+    status.textContent =
+      (game.turn() === "w" ? "White" : "Black") +
+      "'s turn" +
+      (game.in_check() ? " — CHECK!" : "");
   }
-
-  if (type === "n") {
-    return (Math.abs(dr)===2 && Math.abs(dc)===1) ||
-           (Math.abs(dr)===1 && Math.abs(dc)===2);
-  }
-
-  if (type === "k") {
-    return Math.abs(dr)<=1 && Math.abs(dc)<=1 &&
-           (dr!==0 || dc!==0);
-  }
-
-  let diagonal = Math.abs(dr)===Math.abs(dc);
-  let straight = dr===0 || dc===0;
-
-  if (type==="b" && !diagonal) return false;
-  if (type==="r" && !straight) return false;
-  if (type==="q" && !diagonal && !straight) return false;
-
-  const steps = Math.max(Math.abs(dr),Math.abs(dc));
-  const sr = Math.sign(dr);
-  const sc = Math.sign(dc);
-
-  for (let i=1; i<steps; i++) {
-    if (board[r1+i*sr][c1+i*sc]) return false;
-  }
-
-  return true;
 }
 
-function clickSquare(r,c) {
-  if (gameOver) return;
+function updateHistory() {
+  const moves = game.history();
 
-  const piece = board[r][c];
+  document.getElementById("history").innerHTML =
+    "<b>Move history:</b><br>" +
+    (moves.length
+      ? moves.map((move, i) =>
+          (i % 2 === 0
+            ? (Math.floor(i / 2) + 1) + ". "
+            : "") + move
+        ).join(" ")
+      : "No moves yet.");
+}
+
+function clickSquare(square) {
+  if (game.game_over()) return;
+
+  if (document.getElementById("mode").value === "bot" &&
+      game.turn() === "b") return;
+
+  const piece = game.get(square);
 
   if (!selected) {
-    if (piece && (turn==="white" ? isWhite(piece) : !isWhite(piece))) {
-      selected = {r,c};
-      render();
+    if (piece && piece.color === game.turn()) {
+      selectPiece(square);
     }
     return;
   }
 
-  const {r:sr,c:sc} = selected;
-
-  if (sr===r && sc===c) {
+  if (selected === square) {
     selected = null;
+    possibleMoves = [];
     render();
     return;
   }
 
-  if (piece && sameSide(board[sr][sc],piece)) {
-    selected = {r,c};
-    render();
+  const chosenMove = possibleMoves.find(m => m.to === square);
+
+  if (chosenMove) {
+    makeMove(selected, square);
     return;
   }
 
-  if (legalMove(sr,sc,r,c)) {
-    history.push({
-      board: cloneBoard(board),
-      turn
-    });
-
-    board[r][c] = board[sr][sc];
-    board[sr][sc] = "";
-
-    // Simple automatic pawn promotion to queen.
-    if (board[r][c]==="P" && r===0) board[r][c]="Q";
-    if (board[r][c]==="p" && r===7) board[r][c]="q";
-
-    selected = null;
-    turn = turn==="white" ? "black" : "white";
-
-    render();
-
-    if (document.getElementById("mode").value==="bot" &&
-        turn==="black") {
-      setTimeout(botMove,350);
-    }
-  } else {
-    document.getElementById("message").textContent =
-      "That move is not allowed by this basic move checker.";
+  if (piece && piece.color === game.turn()) {
+    selectPiece(square);
+    return;
   }
+
+  document.getElementById("message").textContent =
+    "That is not a legal move.";
 }
 
-function undoMove() {
-  if (!history.length) return;
+function selectPiece(square) {
+  selected = square;
 
-  const previous = history.pop();
-  board = previous.board;
-  turn = previous.turn;
-  selected = null;
-  gameOver = false;
+  possibleMoves = game.moves({
+    square: square,
+    verbose: true
+  });
+
+  document.getElementById("message").textContent =
+    possibleMoves.length
+      ? "Highlighted squares show all legal moves."
+      : "This piece has no legal moves.";
+
   render();
+}
+
+function makeMove(from, to) {
+  const movingPiece = game.get(from);
+  let promotion = "q";
+
+  if (movingPiece &&
+      movingPiece.type === "p" &&
+      (to.endsWith("8") || to.endsWith("1"))) {
+
+    const choice = prompt(
+      "Promote pawn to: queen, rook, bishop or knight?",
+      "queen"
+    );
+
+    const choices = {
+      queen: "q",
+      rook: "r",
+      bishop: "b",
+      knight: "n"
+    };
+
+    promotion =
+      choices[(choice || "queen").toLowerCase()] || "q";
+  }
+
+  const result = game.move({
+    from: from,
+    to: to,
+    promotion: promotion
+  });
+
+  if (!result) return;
+
+  selected = null;
+  possibleMoves = [];
+
+  document.getElementById("message").textContent =
+    result.flags.includes("k") || result.flags.includes("q")
+      ? "Castling!"
+      : result.flags.includes("e")
+      ? "En passant!"
+      : result.flags.includes("p")
+      ? "Pawn promoted!"
+      : "Move played.";
+
+  render();
+
+  if (document.getElementById("mode").value === "bot" &&
+      game.turn() === "b" &&
+      !game.game_over()) {
+    setTimeout(botMove, 450);
+  }
 }
 
 function botMove() {
-  if (gameOver || turn!=="black") return;
+  if (game.game_over() || game.turn() !== "b") return;
 
-  let moves = [];
+  const moves = game.moves({ verbose: true });
 
-  for (let r=0; r<8; r++) {
-    for (let c=0; c<8; c++) {
-      if (board[r][c] && !isWhite(board[r][c])) {
-        for (let rr=0; rr<8; rr++) {
-          for (let cc=0; cc<8; cc++) {
-            if (legalMove(r,c,rr,cc)) {
-              moves.push({r,c,rr,cc});
-            }
-          }
-        }
-      }
+  if (!moves.length) return;
+
+  const difficulty =
+    document.getElementById("difficulty").value;
+
+  let chosen;
+
+  if (difficulty === "easy") {
+    chosen = moves[Math.floor(Math.random() * moves.length)];
+  } else {
+    const captures = moves.filter(m =>
+      m.flags.includes("c") || m.flags.includes("e")
+    );
+
+    if (captures.length) {
+      chosen =
+        captures[Math.floor(Math.random() * captures.length)];
+    } else {
+      chosen = moves[Math.floor(Math.random() * moves.length)];
     }
   }
 
-  if (!moves.length) {
-    document.getElementById("message").textContent =
-      "The bot has no legal moves.";
-    return;
-  }
-
-  const difficulty = document.getElementById("difficulty").value;
-
-  let move;
-
-  if (difficulty==="easy") {
-    move = moves[Math.floor(Math.random()*moves.length)];
-  } else {
-    const captures = moves.filter(m => board[m.rr][m.cc]);
-    move = captures.length
-      ? captures[Math.floor(Math.random()*captures.length)]
-      : moves[Math.floor(Math.random()*moves.length)];
-  }
-
-  history.push({
-    board: cloneBoard(board),
-    turn
+  game.move({
+    from: chosen.from,
+    to: chosen.to,
+    promotion: "q"
   });
 
-  board[move.rr][move.cc] = board[move.r][move.c];
-  board[move.r][move.c] = "";
+  selected = null;
+  possibleMoves = [];
 
-  if (board[move.rr][move.cc]==="p" && move.rr===7) {
-    board[move.rr][move.cc]="q";
-  }
+  document.getElementById("message").textContent =
+    "Bot played " + chosen.san;
 
-  turn = "white";
   render();
 }
+
+function undoMove() {
+  if (!game.history().length) return;
+
+  game.undo();
+
+  if (document.getElementById("mode").value === "bot" &&
+      game.turn() === "b" &&
+      game.history().length) {
+    game.undo();
+  }
+
+  selected = null;
+  possibleMoves = [];
+
+  document.getElementById("message").textContent =
+    "Move undone.";
+
+  render();
+}
+
+document.getElementById("mode")
+  .addEventListener("change", newGame);
 
 newGame();
 </script>
