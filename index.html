@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CHECKMATE X</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #10131c;
+  color: white;
+  font-family: Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 12px;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+header h1 {
+  font-size: 2.2rem;
+  margin: 0;
+  letter-spacing: 3px;
+}
+
+header h1 span {
+  color: #45d6c5;
+}
+
+header p {
+  color: #aab4c5;
+  margin-top: 8px;
+}
+
+.game {
+  width: min(94vw, 560px);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+button, select {
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+button {
+  background: #45d6c5;
+  color: #10131c;
+  font-weight: bold;
+}
+
+button:hover {
+  background: #73e9dc;
+}
+
+select {
+  background: #252c3b;
+  color: white;
+}
+
+#status {
+  text-align: center;
+  padding: 12px;
+  margin-bottom: 12px;
+  background: #1c2330;
+  border-radius: 8px;
+  color: #45d6c5;
+  font-weight: bold;
+}
+
+#board {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  border: 5px solid #252c3b;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.square {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  aspect-ratio: 1 / 1;
+  font-size: clamp(25px, 7vw, 52px);
+  cursor: pointer;
+  user-select: none;
+}
+
+.light {
+  background: #e5d9c5;
+}
+
+.dark {
+  background: #668b79;
+}
+
+.selected {
+  background: #e7d34b !important;
+}
+
+.white-piece {
+  color: #ffffff;
+  text-shadow:
+    -1.5px -1.5px 0 #222,
+     1.5px -1.5px 0 #222,
+    -1.5px  1.5px 0 #222,
+     1.5px  1.5px 0 #222,
+     0 2px 3px #222;
+}
+
+.black-piece {
+  color: #171717;
+  text-shadow:
+    -1px -1px 0 #ffffff,
+     1px -1px 0 #ffffff,
+    -1px  1px 0 #ffffff,
+     1px  1px 0 #ffffff;
+}
+
+#message {
+  text-align: center;
+  margin-top: 14px;
+  color: #c4ccda;
+  min-height: 24px;
+}
+
+footer {
+  margin-top: 24px;
+  color: #758094;
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>♞ CHECKMATE <span>X</span></h1>
+  <p>Play smart. Think ahead.</p>
+</header>
+
+<main class="game">
+
+  <div class="controls">
+    <select id="mode">
+      <option value="local">Two Players (Local)</option>
+      <option value="bot">Play Against Bot</option>
+    </select>
+
+    <select id="difficulty">
+      <option value="easy">Easy Bot</option>
+      <option value="medium">Medium Bot</option>
+      <option value="hard">Hard Bot</option>
+    </select>
+
+    <button onclick="newGame()">New Game</button>
+    <button onclick="undoMove()">Undo</button>
+  </div>
+
+  <div id="status">White's turn</div>
+  <div id="board"></div>
+  <div id="message">Select a piece, then select its destination.</div>
+
+</main>
+
+<footer>CHECKMATE X · MADE BY LTT</footer>
+
+<script>
+const initialBoard = [
+  ["r","n","b","q","k","b","n","r"],
+  ["p","p","p","p","p","p","p","p"],
+  ["","","","","","","",""],
+  ["","","","","","","",""],
+  ["","","","","","","",""],
+  ["","","","","","","",""],
+  ["P","P","P","P","P","P","P","P"],
+  ["R","N","B","Q","K","B","N","R"]
+];
+
+const symbols = {
+  K:"♔", Q:"♕", R:"♖", B:"♗", N:"♘", P:"♙",
+  k:"♚", q:"♛", r:"♜", b:"♝", n:"♞", p:"♟"
+};
+
+let board = [];
+let selected = null;
+let turn = "white";
+let history = [];
+let gameOver = false;
+
+function cloneBoard(b) {
+  return b.map(row => [...row]);
+}
+
+function newGame() {
+  board = cloneBoard(initialBoard);
+  selected = null;
+  turn = "white";
+  history = [];
+  gameOver = false;
+  document.getElementById("message").textContent =
+    "Select a piece, then select its destination.";
+  render();
+}
+
+function render() {
+  const element = document.getElementById("board");
+  element.innerHTML = "";
+
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const square = document.createElement("div");
+      square.className = "square " + ((r+c)%2===0 ? "light" : "dark");
+
+      if (selected && selected.r===r && selected.c===c) {
+        square.classList.add("selected");
+      }
+
+      const piece = board[r][c];
+
+      if (piece) {
+        const span = document.createElement("span");
+        span.textContent = symbols[piece];
+        span.className =
+          piece === piece.toUpperCase()
+            ? "white-piece"
+            : "black-piece";
+        square.appendChild(span);
+      }
+
+      square.onclick = () => clickSquare(r,c);
+      element.appendChild(square);
+    }
+  }
+
+  document.getElementById("status").textContent =
+    gameOver ? "Game over" :
+    (turn === "white" ? "White's turn" : "Black's turn");
+}
+
+function isWhite(piece) {
+  return piece && piece === piece.toUpperCase();
+}
+
+function sameSide(a,b) {
+  return a && b && isWhite(a) === isWhite(b);
+}
+
+function inside(r,c) {
+  return r>=0 && r<8 && c>=0 && c<8;
+}
+
+function legalMove(r1,c1,r2,c2) {
+  const piece = board[r1][c1];
+  const target = board[r2][c2];
+
+  if (!piece || sameSide(piece,target)) return false;
+
+  const white = isWhite(piece);
+  const dr = r2-r1;
+  const dc = c2-c1;
+  const type = piece.toLowerCase();
+
+  if (type === "p") {
+    const direction = white ? -1 : 1;
+    const start = white ? 6 : 1;
+
+    if (dc===0 && dr===direction && !target) return true;
+
+    if (dc===0 && dr===2*direction && r1===start &&
+        !target && !board[r1+direction][c1]) return true;
+
+    if (Math.abs(dc)===1 && dr===direction && target) return true;
+
+    return false;
+  }
+
+  if (type === "n") {
+    return (Math.abs(dr)===2 && Math.abs(dc)===1) ||
+           (Math.abs(dr)===1 && Math.abs(dc)===2);
+  }
+
+  if (type === "k") {
+    return Math.abs(dr)<=1 && Math.abs(dc)<=1 &&
+           (dr!==0 || dc!==0);
+  }
+
+  let diagonal = Math.abs(dr)===Math.abs(dc);
+  let straight = dr===0 || dc===0;
+
+  if (type==="b" && !diagonal) return false;
+  if (type==="r" && !straight) return false;
+  if (type==="q" && !diagonal && !straight) return false;
+
+  const steps = Math.max(Math.abs(dr),Math.abs(dc));
+  const sr = Math.sign(dr);
+  const sc = Math.sign(dc);
+
+  for (let i=1; i<steps; i++) {
+    if (board[r1+i*sr][c1+i*sc]) return false;
+  }
+
+  return true;
+}
+
+function clickSquare(r,c) {
+  if (gameOver) return;
+
+  const piece = board[r][c];
+
+  if (!selected) {
+    if (piece && (turn==="white" ? isWhite(piece) : !isWhite(piece))) {
+      selected = {r,c};
+      render();
+    }
+    return;
+  }
+
+  const {r:sr,c:sc} = selected;
+
+  if (sr===r && sc===c) {
+    selected = null;
+    render();
+    return;
+  }
+
+  if (piece && sameSide(board[sr][sc],piece)) {
+    selected = {r,c};
+    render();
+    return;
+  }
+
+  if (legalMove(sr,sc,r,c)) {
+    history.push({
+      board: cloneBoard(board),
+      turn
+    });
+
+    board[r][c] = board[sr][sc];
+    board[sr][sc] = "";
+
+    // Simple automatic pawn promotion to queen.
+    if (board[r][c]==="P" && r===0) board[r][c]="Q";
+    if (board[r][c]==="p" && r===7) board[r][c]="q";
+
+    selected = null;
+    turn = turn==="white" ? "black" : "white";
+
+    render();
+
+    if (document.getElementById("mode").value==="bot" &&
+        turn==="black") {
+      setTimeout(botMove,350);
+    }
+  } else {
+    document.getElementById("message").textContent =
+      "That move is not allowed by this basic move checker.";
+  }
+}
+
+function undoMove() {
+  if (!history.length) return;
+
+  const previous = history.pop();
+  board = previous.board;
+  turn = previous.turn;
+  selected = null;
+  gameOver = false;
+  render();
+}
+
+function botMove() {
+  if (gameOver || turn!=="black") return;
+
+  let moves = [];
+
+  for (let r=0; r<8; r++) {
+    for (let c=0; c<8; c++) {
+      if (board[r][c] && !isWhite(board[r][c])) {
+        for (let rr=0; rr<8; rr++) {
+          for (let cc=0; cc<8; cc++) {
+            if (legalMove(r,c,rr,cc)) {
+              moves.push({r,c,rr,cc});
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (!moves.length) {
+    document.getElementById("message").textContent =
+      "The bot has no legal moves.";
+    return;
+  }
+
+  const difficulty = document.getElementById("difficulty").value;
+
+  let move;
+
+  if (difficulty==="easy") {
+    move = moves[Math.floor(Math.random()*moves.length)];
+  } else {
+    const captures = moves.filter(m => board[m.rr][m.cc]);
+    move = captures.length
+      ? captures[Math.floor(Math.random()*captures.length)]
+      : moves[Math.floor(Math.random()*moves.length)];
+  }
+
+  history.push({
+    board: cloneBoard(board),
+    turn
+  });
+
+  board[move.rr][move.cc] = board[move.r][move.c];
+  board[move.r][move.c] = "";
+
+  if (board[move.rr][move.cc]==="p" && move.rr===7) {
+    board[move.rr][move.cc]="q";
+  }
+
+  turn = "white";
+  render();
+}
+
+newGame();
+</script>
+
+</body>
+</html>
